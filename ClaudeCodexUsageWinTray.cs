@@ -21,7 +21,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("ClaudeCodexUsageWinTray")]
 [assembly: AssemblyProduct("ClaudeCodexUsageWinTray")]
-[assembly: AssemblyVersion("0.4.0.0")]
+[assembly: AssemblyVersion("0.4.1.0")]
 
 class Win
 {
@@ -873,8 +873,10 @@ class Flyout : Form
                 int col = i % DiskCols, row = i / DiskCols;
                 if (col == 0 && row > 0) y += th + S(2);
                 double used = (d.Total - d.Free) / d.Total * 100;
-                th = Tile(g, x + col * (cw + dgap), y, cw, d.Name, DiskSize(d.Free), used, blue,
-                    L.T("전체 ", "of ") + DiskSize(d.Total), fg, sub, track, 90);
+                // 칸이 좁아 남은 용량은 칸 폭을 다 쓰는 아래 줄에 쓰고, 위에는 사용률. 설명 줄을 뺀 낮은 화면이면 위에 남은 용량
+                string free = DiskSize(d.Free);
+                th = Tile(g, x + col * (cw + dgap), y, cw, d.Name, compact ? free : Math.Round(used) + "%", used, blue,
+                    DiskNote(d, cw), fg, sub, track, 90);
             }
             y += th;
         }
@@ -896,11 +898,21 @@ class Flyout : Form
     }
 
     static string Gb(double bytes) { return (bytes / 1073741824).ToString("0.0", CultureInfo.CurrentCulture); }
+    // 디스크 칸 아래 줄: "남은 / 전체 GB" (단위가 다르면 "812 GB / 1.8 TB"), 칸에 안 들어가면 "남은 GB 남음"
+    string DiskNote(SysMon.Disk d, int cw)
+    {
+        string fu, tu, f = DiskSize(d.Free, out fu), t = DiskSize(d.Total, out tu);
+        string both = fu == tu ? f + " / " + t + " " + tu : f + " " + fu + " / " + t + " " + tu;
+        return TextRenderer.MeasureText(both, small, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width <= cw
+            ? both : L.T(f + " " + fu + " 남음", f + " " + fu + " free");
+    }
+    static string DiskSize(double bytes) { string u, n = DiskSize(bytes, out u); return n + " " + u; }
     // 디스크 크기: 1000 GB 이상은 TB로 (좁은 칸에 맞게)
-    static string DiskSize(double bytes)
+    static string DiskSize(double bytes, out string unit)
     {
         double gb = bytes / 1073741824;
-        return gb >= 1000 ? (gb / 1024).ToString("0.0", CultureInfo.CurrentCulture) + " TB" : gb.ToString(gb < 10 ? "0.0" : "0", CultureInfo.CurrentCulture) + " GB";
+        if (gb >= 1000) { unit = "TB"; return (gb / 1024).ToString("0.0", CultureInfo.CurrentCulture); }
+        unit = "GB"; return gb.ToString(gb < 10 ? "0.0" : "0", CultureInfo.CurrentCulture);
     }
 
     static void Bar(Graphics g, int x, int y, int w, int h, double p, Color fill, Color track)
